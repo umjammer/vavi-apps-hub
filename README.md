@@ -17,6 +17,7 @@
  * 🏅 gamepad binder (Minecraft, MuseScore3)
  * hand gesture recognizer (tbd)
  * mini keyboard controller (hosting AU change instrument)
+ * 🦶 foot switch midi filter (EWI double stops, pluggable filters)
 
 ## Install
 
@@ -66,6 +67,31 @@ Hub.app
    * Photoshop: enable pen pressure on brush settings
  * the whole iPad surface maps to the main screen (aspect kept), change it by `-Dvavi.apps.hub.tablet.area=x,y,w,h` (points), `-Dvavi.apps.hub.tablet.keepAspect=false`
  * toolbar: pressure curve, `R-click` (next stroke is a right button), `finger` (accept finger too), `ink` (local preview)
+
+#### foot switch midi filter
+
+ * midi in (e.g. EWI) → filters (enabled while the foot switch is down) → midi out (e.g. IAC Bus 1)
+ * the default filter `doubleStop` adds a violin like double stop to the played note (also to the sounding note when the switch is pressed)
+ * `local.properties`
+   ```properties
+   # foot switch (PCsensor FootSwitch)
+   mid3=0x3553
+   pid3=0xb001
+   footswitch.midi.in=EWI
+   footswitch.midi.out=IAC Bus 1
+   # comma separated, pluggable by META-INF/services/vavi.apps.hub.midi.MidiFilter
+   footswitch.filters=doubleStop
+   # momentary or toggle
+   footswitch.mode=momentary
+   footswitch.doubleStop.key=C
+   # major, minor, harmonicMinor
+   footswitch.doubleStop.scale=major
+   # diatonic interval, -3: a third below, 6: a sixth above, ...
+   footswitch.doubleStop.interval=-3
+   # fixed semitones instead of diatonic
+   #footswitch.doubleStop.semitones=-4
+   ```
+ * the pedal key is also typed to the front most app, set the pedal to a harmless key (e.g. F18) by the vendor's tool
 
 #### gamepad binder
 
