@@ -53,6 +53,7 @@ import vavi.util.properties.annotation.PropsEntity;
  *  <li>"Accessibility" permission for the process running this (or its terminal, ide)</li>
  *  <li>"Input Monitoring" permission for the same, for reading the keyboard</li>
  *  <li>system property {@code vavi.games.input.hid4java.darwinOpenDevicesNonExclusive} is true</li>
+ *  <li>add {@code -Dvavi.games.input.hid4java.usages=0x01:0x05,0x01:0x06} for keyboard detection by hid4java</li>
  * </ul>
  *
  * @author <a href="mailto:umjammer@gmail.com">Naohide Sano</a> (nsano)
