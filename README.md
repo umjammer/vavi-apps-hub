@@ -83,6 +83,8 @@ Hub.app
    footswitch.filters=doubleStop
    # momentary or toggle
    footswitch.mode=momentary
+   # initial on/off, also switchable by the tray menu "🦶 Foot Switch"
+   footswitch.enabled=true
    footswitch.doubleStop.key=C
    # major, minor, harmonicMinor
    footswitch.doubleStop.scale=major
@@ -92,6 +94,7 @@ Hub.app
    #footswitch.doubleStop.semitones=-4
    ```
  * the pedal key is also typed to the front most app, set the pedal to a harmless key (e.g. F18) by the vendor's tool
+ * sleep mode: filters are switched off when the hub sleeps, a press while sleeping only wakes the hub up (midi is always passed through)
 
 #### gamepad binder
 

@@ -26,6 +26,7 @@ import net.java.games.input.usb.HidController;
 import net.java.games.input.usb.HidControllerEnvironment;
 import net.java.games.input.usb.HidInputEvent;
 import vavi.apps.hub.Context;
+import vavi.apps.hub.MenuEntry;
 import vavi.apps.hub.Plugin;
 import vavi.apps.hub.midi.MidiFilter;
 import vavi.apps.hub.midi.MidiFilterChain;
@@ -51,6 +52,14 @@ import vavi.util.properties.annotation.PropsEntity;
  *  <li>{@code footswitch.midi.out} ... the same for the midi output device, default "IAC Bus 1"</li>
  *  <li>{@code footswitch.filters} ... comma separated {@link MidiFilter#name()}s, default "doubleStop"</li>
  *  <li>{@code footswitch.mode} ... "momentary" (on while pressed, default) or "toggle"</li>
+ *  <li>{@code footswitch.enabled} ... initial on/off of the foot switch, default true,
+ *      also switchable by the tray menu</li>
+ * </ul>
+ * sleep mode
+ * <ul>
+ *  <li>when the hub goes to sleep, filters are switched off (toggle state is also reset)</li>
+ *  <li>while the hub is sleeping, pressing the switch only wakes the hub up, filters are not switched on</li>
+ *  <li>midi is passed through regardless of the sleep mode and the on/off</li>
  * </ul>
  * requirements
  * <ul>
@@ -80,11 +89,16 @@ public class FootSwitch implements Plugin {
     String filterNames = "doubleStop";
     @Property(name = "footswitch.mode")
     String mode = "momentary";
+    @Property(name = "footswitch.enabled")
+    boolean enabled = true;
+
+    private static final String MENU_ID = "footswitch.enabled";
 
     int vendorId;
     int productId;
 
-    private Context context;
+    /** package private for tests */
+    Context context;
     private HidController controller;
     private boolean controllerOpened;
 
@@ -95,6 +109,8 @@ public class FootSwitch implements Plugin {
     private final PedalDetector detector = new PedalDetector();
     /** toggle mode state */
     private boolean toggled;
+    /** the current filters switch */
+    private boolean switched;
 
     @Override
     public void init(Context context) {
@@ -107,6 +123,7 @@ public class FootSwitch implements Plugin {
 
             openMidi();
             context.addObserver(this::onContextEvent);
+            publishMenu();
             Runtime.getRuntime().addShutdownHook(new Thread(this::closeMidi));
 
             String name = "vavi.games.input.hid4java";
@@ -121,7 +138,7 @@ public class FootSwitch implements Plugin {
                             controller = null;
                             controllerOpened = false;
                         }
-                        pedal(false);
+                        release();
                     }
                 }
 
@@ -164,10 +181,24 @@ public class FootSwitch implements Plugin {
     }
 
     private void onInput(InputEvent event) {
-        Boolean down = detector.update(event);
-        if (down == null) return;
+        Boolean down = detector.update(event); // tracks the state also while off or sleeping
+        if (down != null) {
+            onPedal(down);
+        }
+    }
+
+    /** @param down the pedal state changed to */
+    synchronized void onPedal(boolean down) {
+        if (!enabled) return;
         if (context != null) {
-            context.touch(); // wakes up, the state is applied also while sleeping, midi doesn't sleep
+            if (context.isSleeping()) {
+                if (down) {
+                    logger.log(Level.INFO, "foot switch pressed: waking up Hub");
+                    context.touch(); // sleep mode: only wakes up
+                }
+                return;
+            }
+            context.touch(); // extends the inactivity timeout
         }
         if ("toggle".equalsIgnoreCase(mode)) {
             if (down) {
@@ -179,8 +210,38 @@ public class FootSwitch implements Plugin {
         }
     }
 
-    private void pedal(boolean on) {
+    /** switches filters off and resets the toggle state */
+    private synchronized void release() {
+        toggled = false;
+        pedal(false);
+    }
+
+    /** on/off of the foot switch, filters are switched off when off */
+    void setEnabled(boolean enabled) {
+        synchronized (this) {
+            this.enabled = enabled;
+            if (!enabled) {
+                release();
+            }
+        }
+        logger.log(Level.INFO, "foot switch: " + (enabled ? "enabled" : "disabled"));
+        publishMenu();
+    }
+
+    /** a checkbox entry: on/off, the label shows the hub state */
+    private void publishMenu() {
+        String label = "🦶 Foot Switch" + (context.isSleeping() ? " (sleep)" : "");
+        MenuEntry.checkbox(MENU_ID, label, enabled, this::setEnabled).publish(context);
+    }
+
+    /** @return the current filters switch */
+    synchronized boolean isSwitched() {
+        return switched;
+    }
+
+    private synchronized void pedal(boolean on) {
         logger.log(Level.DEBUG, "foot switch: " + (on ? "on" : "off"));
+        switched = on;
         MidiFilterChain c = chain;
         if (c == null && on) {
             openMidi(); // devices may be connected after init
@@ -246,9 +307,15 @@ public class FootSwitch implements Plugin {
         throw new NoSuchElementException("midi device: " + key);
     }
 
-    private void onContextEvent(GenericEvent event) {
-        if ("hub.awake".equals(event.getName())) {
-            openMidi(); // retry when devices are connected later
+    void onContextEvent(GenericEvent event) {
+        switch (event.getName()) {
+        case "hub.awake" -> openMidi(); // retry when devices are connected later
+        case "hub.sleep" -> release(); // sleep mode
+        default -> {}
+        }
+        switch (event.getName()) {
+        case "hub.state.changed", MenuEntry.EVENT_REQUEST -> publishMenu();
+        default -> {}
         }
     }
 

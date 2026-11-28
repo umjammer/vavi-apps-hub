@@ -17,6 +17,7 @@ import net.java.games.input.ControllerListener;
 import net.java.games.input.usb.HidController;
 import net.java.games.input.usb.HidControllerEnvironment;
 import vavi.apps.hub.Context;
+import vavi.apps.hub.MenuEntry;
 import vavi.apps.hub.Plugin;
 import vavi.games.input.listener.GamepadInputEventListener;
 import vavi.util.event.GenericEvent;
@@ -56,6 +57,10 @@ public class Gamepad implements Plugin {
     private GamepadInputEventListener inputEventListener;
     private boolean controllerOpened = false;
     private String currentAppBundleId = null;
+    /** the bundle id shown in the menu, null when the controller is disconnected or no target app */
+    private volatile String shownBundleId = null;
+
+    private static final String MENU_ID = "gamepad.app";
 
     @Override
     public void init(Context context) {
@@ -69,6 +74,7 @@ public class Gamepad implements Plugin {
             inputEventListener = new GamepadInputEventListener();
             inputEventListener.addObserver(this::onGamepadListenerEvent);
             context.addObserver(this::onContextEvent);
+            publishMenu();
 
             String name = "vavi.games.input.hid4java";
             HidControllerEnvironment environment = (HidControllerEnvironment) ControllerEnvironment.getEnvironmentByName(name);
@@ -162,5 +168,20 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     private void onContextEvent(GenericEvent event) {
+        switch (event.getName()) {
+        case "gamepad.listener.changed" -> {
+            shownBundleId = (String) event.getArguments()[0];
+            publishMenu();
+        }
+        case "hub.state.changed", MenuEntry.EVENT_REQUEST -> publishMenu();
+        default -> {}
+        }
+    }
+
+    /** an informative entry: the target app and the hub state */
+    private void publishMenu() {
+        String bundleId = shownBundleId;
+        String label = "🎮 " + (bundleId != null ? bundleId : "none") + (context.isSleeping() ? " (sleep)" : "");
+        MenuEntry.label(MENU_ID, label).publish(context);
     }
 }
