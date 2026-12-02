@@ -1,11 +1,11 @@
 [![Release](https://jitpack.io/v/umjammer/vavi-apps-hub.svg)](https://jitpack.io/#umjammer/vavi-apps-hub)
 [![Java CI](https://github.com/umjammer/vavi-apps-hub/actions/workflows/maven.yml/badge.svg)](https://github.com/umjammer/vavi-apps-hub/actions/workflows/maven.yml)
-[![CodeQL](https://github.com/umjammer/vavi-apps-hub/actions/workflows/codeql.yml/badge.svg)](https://github.com/umjammer/vavi-apps-hub/actions/workflows/¥)
+[![CodeQL](https://github.com/umjammer/vavi-apps-hub/actions/workflows/codeql.yml/badge.svg)](https://github.com/umjammer/vavi-apps-hub/actions/workflows/codeql.yml)
 ![Java](https://img.shields.io/badge/Java-17-b07219)
 
 # vavi-apps-hub
 
-<img src="https://github.com/umjammer/vavi-apps-hub/assets/493908/5efff428-15df-46bb-a7b0-929e31caf3c2" width="128" alt="hub logo" />
+<img alt="logo" src="src/test/resources/duke_hub.png" width="160" />
 
 🌐 hub for plugins that controls a computer 
 
@@ -151,4 +151,5 @@ Hub.app
  * ~~sleep mode~~
 
 ---
-<sub>image by <a href="https://www.silhouette-illust.com/illust/49214">silhouette illust</a></sub>
+
+<sub>icon by <a href="https://www.silhouette-illust.com/illust/49214">silhouette illust</a>, image drawn by nano banana</sub>
