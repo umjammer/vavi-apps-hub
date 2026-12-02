@@ -10,6 +10,7 @@ import java.awt.AWTException;
 import java.awt.CheckboxMenuItem;
 import java.awt.EventQueue;
 import java.awt.Image;
+import java.awt.Menu;
 import java.awt.MenuItem;
 import java.awt.PopupMenu;
 import java.awt.SystemTray;
@@ -87,13 +88,13 @@ public class Tray implements Plugin {
         int index = 0;
         for (MenuEntry entry : entries.values()) {
             MenuItem item = items.get(entry.id());
-            if (item != null && (item instanceof CheckboxMenuItem) != entry.checkable()) {
+            if (item != null && !isTypeOf(item, entry)) {
                 popup.remove(item); // the type changed
                 items.remove(entry.id());
                 item = null;
             }
             if (item == null) {
-                item = entry.checkable() ? new CheckboxMenuItem() : new MenuItem();
+                item = create(entry);
                 popup.insert(item, index);
                 items.put(entry.id(), item);
             }
@@ -102,11 +103,35 @@ public class Tray implements Plugin {
         }
     }
 
+    private static boolean isTypeOf(MenuItem item, MenuEntry entry) {
+        return entry.isMenu() ? item instanceof Menu :
+                entry.checkable() ? item instanceof CheckboxMenuItem : !(item instanceof Menu || item instanceof CheckboxMenuItem);
+    }
+
+    private static MenuItem create(MenuEntry entry) {
+        return entry.isMenu() ? new Menu() : entry.checkable() ? new CheckboxMenuItem() : new MenuItem();
+    }
+
     /** sets the entry's properties to the awt item, listeners are replaced to the entry's */
     private static void apply(MenuItem item, MenuEntry entry) {
         item.setLabel(entry.label());
         item.setEnabled(entry.enabled());
-        if (item instanceof CheckboxMenuItem checkbox) {
+        if (item instanceof Menu menu) {
+            // rebuilds children, reuses items of the same type at the same position
+            for (int i = 0; i < entry.children().size(); i++) {
+                MenuEntry child = entry.children().get(i);
+                MenuItem c = i < menu.getItemCount() ? menu.getItem(i) : null;
+                if (c == null || !isTypeOf(c, child)) {
+                    if (c != null) menu.remove(i);
+                    c = create(child);
+                    menu.insert(c, i);
+                }
+                apply(c, child);
+            }
+            while (menu.getItemCount() > entry.children().size()) {
+                menu.remove(menu.getItemCount() - 1);
+            }
+        } else if (item instanceof CheckboxMenuItem checkbox) {
             for (ItemListener l : checkbox.getItemListeners()) {
                 checkbox.removeItemListener(l);
             }

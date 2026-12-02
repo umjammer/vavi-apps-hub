@@ -28,20 +28,87 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FootSwitchTest {
 
+    static final byte[] EMPTY = {1, 0, 0, 0, 0, 0, 0, 0, 0};
+
+    static byte[] key(int k) {
+        return new byte[] {1, 0, 0, (byte) k, 0, 0, 0, 0, 0};
+    }
+
+    static List<FootSwitch.PedalDetector.Change> changes(Object... pairs) {
+        List<FootSwitch.PedalDetector.Change> result = new ArrayList<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            result.add(new FootSwitch.PedalDetector.Change((Integer) pairs[i], (Boolean) pairs[i + 1]));
+        }
+        return result;
+    }
+
+    /** the PCsensor FootSwitch (keyboard mode, left F18, right F19) recorded */
     @Test
-    void testPedalDetector() {
-        FootSwitch.PedalDetector d = new FootSwitch.PedalDetector();
-        assertNull(d.update(new byte[] {1, 0, 0, 0, 0, 0, 0, 0, 0}));
-        assertEquals(true, d.update(new byte[] {1, 0, 0, 0x05, 0, 0, 0, 0, 0})); // key 'b'
-        assertNull(d.update(new byte[] {1, 0, 0, 0x05, 0, 0, 0, 0, 0}));
-        assertEquals(false, d.update(new byte[] {1, 0, 0, 0, 0, 0, 0, 0, 0}));
-        assertEquals(true, d.update(new byte[] {1, 0x02, 0, 0, 0, 0, 0, 0, 0})); // left shift
-        assertEquals(false, d.update(new byte[] {1, 0, 0, 0, 0, 0, 0, 0, 0}));
-        assertNull(d.update(new byte[] {2, 0, 5, 5, 0})); // mouse move only
-        assertEquals(true, d.update(new byte[] {2, 1, 0, 0, 0})); // left button
-        assertEquals(false, d.update(new byte[] {2, 0, 0, 0, 0}));
-        assertEquals(true, d.update(new byte[] {3, (byte) 0xe9, 0})); // volume up
-        assertEquals(false, d.update(new byte[] {3, 0, 0}));
+    void testPedalDetectorTap() {
+        FootSwitch.PedalDetector d = new FootSwitch.PedalDetector(100, 0x6d, 0x6e);
+        // left
+        assertEquals(changes(0, true), d.update(key(0x6d), 22130));
+        assertEquals(changes(), d.update(EMPTY, 22139)); // key up of the tap, ignored
+        assertEquals(changes(0, false), d.update(EMPTY, 25486)); // released
+        // right
+        assertEquals(changes(1, true), d.update(key(0x6e), 29451));
+        assertEquals(changes(), d.update(EMPTY, 29470));
+        assertEquals(changes(1, false), d.update(EMPTY, 32337));
+        // both
+        assertEquals(changes(1, true), d.update(key(0x6e), 36923));
+        assertEquals(changes(), d.update(EMPTY, 36943));
+        assertEquals(changes(0, true), d.update(key(0x6d), 36944));
+        assertEquals(changes(), d.update(EMPTY, 36963));
+        assertEquals(changes(1, false), d.update(EMPTY, 40625)); // unknown which one, the oldest
+        assertEquals(changes(0, false), d.update(EMPTY, 40630));
+        assertEquals(changes(), d.update(EMPTY, 40700)); // already released
+    }
+
+    @Test
+    void testPedalDetectorHold() {
+        FootSwitch.PedalDetector d = new FootSwitch.PedalDetector(0, 0x6d, 0x6e);
+        assertEquals(changes(), d.update(EMPTY, 0));
+        assertEquals(changes(0, true), d.update(key(0x05), 0)); // key 'b', unknown is the pedal 0
+        assertEquals(changes(), d.update(key(0x05), 0));
+        assertEquals(changes(0, false), d.update(EMPTY, 0));
+        assertEquals(changes(0, true), d.update(new byte[] {1, 0x02, 0, 0, 0, 0, 0, 0, 0}, 0)); // left shift
+        assertEquals(changes(0, false), d.update(EMPTY, 0));
+        assertEquals(changes(1, true), d.update(key(0x6e), 0));
+        assertEquals(changes(0, true), d.update(new byte[] {1, 0, 0, 0x6e, 0x6d, 0, 0, 0, 0}, 0));
+        assertEquals(changes(1, false), d.update(key(0x6d), 0));
+        assertEquals(changes(0, false), d.update(EMPTY, 0));
+        assertEquals(changes(), d.update(new byte[] {2, 0, 5, 5, 0}, 0)); // mouse move only
+        assertEquals(changes(0, true), d.update(new byte[] {2, 1, 0, 0, 0}, 0)); // left button
+        assertEquals(changes(0, false), d.update(new byte[] {2, 0, 0, 0, 0}, 0));
+        assertEquals(changes(0, true), d.update(new byte[] {3, (byte) 0xe9, 0}, 0)); // volume up
+        assertEquals(changes(0, false), d.update(new byte[] {3, 0, 0}, 0));
+    }
+
+    @Test
+    void testTwoPedals() {
+        Context context = new Context();
+        FootSwitch fs = footSwitch(context);
+        context.awake();
+
+        fs.onPedal(0, true);
+        assertEquals(0, fs.getPedal());
+        fs.onPedal(1, true); // the last pressed is active
+        assertEquals(1, fs.getPedal());
+        fs.onPedal(1, false);
+        assertEquals(0, fs.getPedal());
+        fs.onPedal(0, false);
+        assertEquals(-1, fs.getPedal());
+
+        fs.mode = "toggle";
+        fs.onPedal(0, true);
+        fs.onPedal(0, false);
+        assertEquals(0, fs.getPedal());
+        fs.onPedal(1, true); // the other pedal changes
+        fs.onPedal(1, false);
+        assertEquals(1, fs.getPedal());
+        fs.onPedal(1, true); // the same pedal turns off
+        fs.onPedal(1, false);
+        assertEquals(-1, fs.getPedal());
     }
 
     /** without devices */

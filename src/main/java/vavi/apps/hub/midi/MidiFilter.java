@@ -6,8 +6,11 @@
 
 package vavi.apps.hub.midi;
 
+import java.util.List;
 import javax.sound.midi.MidiMessage;
 import javax.sound.midi.Receiver;
+
+import vavi.apps.hub.MenuEntry;
 
 
 /**
@@ -40,8 +43,30 @@ public interface MidiFilter {
     /**
      * the foot switch state is changed.
      * the filter may send messages to {@code out} (e.g. sounding notes harmonized).
+     * the default implementation calls {@link #switched(boolean, Receiver)}.
+     *
+     * @param pedal the active pedal index (0: left or a single pedal, 1: right, ...), -1 means off
+     */
+    default void switched(int pedal, Receiver out) {
+        switched(pedal >= 0, out);
+    }
+
+    /**
+     * for filters which do not care which pedal is active.
+     * @see #switched(int, Receiver)
      */
     default void switched(boolean on, Receiver out) {
+    }
+
+    /**
+     * menu entries to configure this filter at runtime, shown in the tray under the foot switch entry.
+     * actions are called with the chain locked (not concurrently with other methods),
+     * the menu is published again after an action.
+     *
+     * @param out the filter may send messages to it in actions (e.g. sounding harmonies are changed)
+     */
+    default List<MenuEntry> menu(Receiver out) {
+        return List.of();
     }
 
     /** sends messages to stop everything this filter added */

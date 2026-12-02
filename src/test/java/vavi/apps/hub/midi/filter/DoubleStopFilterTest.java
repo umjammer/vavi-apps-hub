@@ -16,10 +16,12 @@ import javax.sound.midi.ShortMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import vavi.apps.hub.MenuEntry;
 import vavi.apps.hub.midi.MidiFilterChain;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
 /**
@@ -51,6 +53,7 @@ class DoubleStopFilterTest {
     @BeforeEach
     void setup() {
         filter = new DoubleStopFilter();
+        filter.ksBase = -1; // no key switches except tests for them
         chain = new MidiFilterChain(List.of(filter), out);
     }
 
@@ -95,6 +98,13 @@ class DoubleStopFilterTest {
     }
 
     @Test
+    void testHarmonyTransposed() {
+        filter.transpose = 12; // SWAM transpose +12 for an EWI
+        assertEquals(47, filter.harmony(50)); // D3 → B2, sounds B3 in SWAM
+        assertEquals(52, filter.harmony(43)); // G2 (sounds G3) → a sixth above
+    }
+
+    @Test
     void testSwitchOff() throws Exception {
         on(64);
         off(64);
@@ -112,6 +122,95 @@ class DoubleStopFilterTest {
         chain.setSwitch(false);
         off(67);
         assertEquals(List.of("on 64", "on 60", "on 67", "off 60", "off 64", "off 67"), sent);
+    }
+
+    @Test
+    void testLegatoVoiceByVoice() throws Exception {
+        on(60);
+        chain.setSwitch(true);
+        on(62); // legato, the harmony waits for the note off of 60
+        assertEquals(List.of("on 60", "on 57", "on 62"), sent);
+        off(60); // the upper voice moves, then the lower voice
+        assertEquals(List.of("on 60", "on 57", "on 62", "off 60", "on 59", "off 57"), sent);
+        off(62);
+        assertEquals(List.of("on 60", "on 57", "on 62", "off 60", "on 59", "off 57", "off 62", "off 59"), sent);
+    }
+
+    @Test
+    void testLegatoNextReleasedFirst() throws Exception {
+        chain.setSwitch(true);
+        on(60);
+        on(62);
+        off(62); // released before the previous note, never harmonized
+        off(60);
+        assertEquals(List.of("on 60", "on 57", "on 62", "off 62", "off 60", "off 57"), sent);
+    }
+
+    @Test
+    void testKeySwitch() throws Exception {
+        filter.ksBase = 24;
+        on(64);
+        chain.setSwitch(true); // B+D# (double/hold), then the double stop
+        assertEquals(List.of("on 64", "on 35", "on 27", "off 27", "off 35", "on 60"), sent);
+        sent.clear();
+        chain.setSwitch(false); // the double stop off, then B+C (mono string crossing)
+        assertEquals(List.of("off 60", "on 35", "on 24", "off 24", "off 35"), sent);
+        sent.clear();
+        filter.monophony = "";
+        chain.setSwitch(true);
+        chain.setSwitch(false);
+        assertEquals(List.of("on 35", "on 27", "off 27", "off 35", "on 60", "off 60"), sent);
+    }
+
+    @Test
+    void testTwoPedals() throws Exception {
+        on(64);
+        chain.setSwitch(0); // left: a third below
+        assertEquals(List.of("on 64", "on 60"), sent);
+        chain.setSwitch(1); // right: a third above, new harmony on, then old one off
+        assertEquals(List.of("on 64", "on 60", "on 67", "off 60"), sent);
+        on(65); // legato with the right pedal
+        off(64);
+        assertEquals(List.of("on 64", "on 60", "on 67", "off 60", "on 65", "off 64", "on 69", "off 67"), sent);
+        chain.setSwitch(-1);
+        off(65);
+        assertEquals(List.of("on 64", "on 60", "on 67", "off 60", "on 65", "off 64", "on 69", "off 67",
+                "off 69", "off 65"), sent);
+        assertEquals(76, filter.harmony(72, 1)); // C5 → E5
+        assertEquals(91, filter.harmony(100, 1)); // E7 → G7 is out of range (F7), a sixth below G6
+    }
+
+    @Test
+    void testMenu() throws Exception {
+        int[] changed = {0};
+        List<MenuEntry> menu = chain.menu(() -> changed[0]++);
+        assertEquals(2, menu.size());
+        MenuEntry left = menu.get(0), right = menu.get(1);
+        assertTrue(left.isMenu());
+        assertTrue(left.label().endsWith("Left pedal: 3rd below"));
+        assertTrue(right.label().endsWith("Right pedal: 3rd above"));
+        MenuEntry third = left.children().stream().filter(MenuEntry::checked).findFirst().get();
+        assertEquals("3rd below", third.label());
+
+        // changes the interval of the sounding left pedal
+        on(64);
+        chain.setSwitch(0);
+        MenuEntry sixth = left.children().stream().filter(e -> e.label().equals("6th below")).findFirst().get();
+        sixth.action().accept(true);
+        assertEquals(1, changed[0]);
+        assertEquals(List.of("on 64", "on 60", "on 55", "off 60"), sent); // E: C (a 3rd below) → G (a 6th below)
+        assertTrue(chain.menu(() -> {}).get(0).label().endsWith("Left pedal: 6th below"));
+
+        // the right pedal is not sounding, nothing sent
+        MenuEntry octave = right.children().stream().filter(e -> e.label().equals("octave above")).findFirst().get();
+        octave.action().accept(true);
+        assertEquals(4, sent.size());
+        assertEquals(76, filter.harmony(64, 1));
+
+        // the fixed semitones are cleared by the menu
+        filter.semitones = "-4";
+        assertTrue(chain.menu(() -> {}).get(0).label().endsWith("Left pedal: -4 semitones"));
+        assertTrue(chain.menu(() -> {}).get(0).children().stream().noneMatch(MenuEntry::checked));
     }
 
     @Test

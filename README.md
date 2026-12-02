@@ -92,7 +92,29 @@ Hub.app
    footswitch.doubleStop.interval=-3
    # fixed semitones instead of diatonic
    #footswitch.doubleStop.semitones=-4
+   # the right (2nd) pedal, 3: a third above
+   footswitch.doubleStop.interval2=3
+   #footswitch.doubleStop.semitones2=4
+   # SWAM "Transpose" (e.g. 12 for an EWI), the violin range G3..F7 is checked after it
+   footswitch.doubleStop.transpose=0
+   # hid key codes of pedals, left, right (PCsensor FootSwitch 2 pedals: F18, F19)
+   footswitch.pedals=0x6d,0x6e
+   # an empty hid report within this time after a key report is ignored (a pedal sending a key tap on press), 0 disables
+   footswitch.tapIgnoreMs=100
+   # C of SWAM "KS Octave" (Advanced → MIDI, or search "KS Octave"): C-1=12, C0=24, C1=36, C2=48 (SWAM: Middle C = C3), -1 disables key switches
+   footswitch.doubleStop.ks.base=24
+   # SWAM "Bow Polyphony" while the switch is on: doubleHold (B+D#), double (B+D), auto (B+E)
+   footswitch.doubleStop.polyphony=doubleHold
+   # SWAM "Bow Polyphony" while the switch is off: monoStringCrossing (B+C), monoPolyRelease (B+C#), blank: not changed
+   footswitch.doubleStop.monophony=monoStringCrossing
    ```
+ * tray menu: "🦶 Foot Switch" on/off, "Left pedal: ..." / "Right pedal: ..." submenus select the interval
+   (2nd ... octave, below/above) while playing, it is not saved to `local.properties`
+ * two pedals: left = lower harmony (`interval`), right = higher harmony (`interval2`), the last pressed one is active.
+   the pedal sends no key at release, so when both are held, a release is applied to the first pressed one
+ * SWAM Violin is monophonic ("Mono String Crossing") by default, overlapping notes are just legato.
+   `doubleStop` switches SWAM's "Bow Polyphony" by key switches (hold B + press D#/C) when the pedal goes on/off.
+   SWAM's "KS Octave" and "KS MIDI Channel" must accept them (the channel of the last played note is used)
  * the pedal key is also typed to the front most app, set the pedal to a harmless key (e.g. F18) by the vendor's tool
  * sleep mode: filters are switched off when the hub sleeps, a press while sleeping only wakes the hub up (midi is always passed through)
 

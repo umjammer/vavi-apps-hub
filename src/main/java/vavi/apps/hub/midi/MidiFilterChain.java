@@ -16,6 +16,7 @@ import java.util.ServiceLoader;
 import javax.sound.midi.MidiMessage;
 import javax.sound.midi.Receiver;
 
+import vavi.apps.hub.MenuEntry;
 import vavi.util.properties.annotation.PropsEntity;
 
 
@@ -40,7 +41,8 @@ public class MidiFilterChain implements Receiver {
 
     private final Receiver out;
 
-    private boolean on;
+    /** the active pedal, -1 is off */
+    private int pedal = -1;
 
     public MidiFilterChain(List<MidiFilter> filters, Receiver out) {
         this.filters = List.copyOf(filters);
@@ -75,14 +77,20 @@ public class MidiFilterChain implements Receiver {
         }
     }
 
-    /** the foot switch state */
-    public synchronized void setSwitch(boolean on) {
-        if (this.on == on) return;
-        this.on = on;
-        logger.log(Level.DEBUG, "switch: " + on);
+    /** the foot switch state, the same as {@code setSwitch(on ? 0 : -1)} */
+    public void setSwitch(boolean on) {
+        setSwitch(on ? 0 : -1);
+    }
+
+    /** @param pedal the active pedal index, -1 is off */
+    public synchronized void setSwitch(int pedal) {
+        if (pedal < 0) pedal = -1;
+        if (this.pedal == pedal) return;
+        this.pedal = pedal;
+        logger.log(Level.DEBUG, "switch: " + pedal);
         for (int i = 0; i < filters.size(); i++) {
             try {
-                filters.get(i).switched(on, receivers.get(i));
+                filters.get(i).switched(pedal, receivers.get(i));
             } catch (Exception e) {
                 logger.log(Level.ERROR, e.getMessage(), e);
             }
@@ -90,7 +98,12 @@ public class MidiFilterChain implements Receiver {
     }
 
     public synchronized boolean isSwitchOn() {
-        return on;
+        return pedal >= 0;
+    }
+
+    /** @return the active pedal index, -1 is off */
+    public synchronized int getPedal() {
+        return pedal;
     }
 
     /** resets all filters, the output receiver is not closed */
@@ -103,6 +116,30 @@ public class MidiFilterChain implements Receiver {
                 logger.log(Level.ERROR, e.getMessage(), e);
             }
         }
+    }
+
+    /**
+     * menu entries of filters, actions are called with this chain locked.
+     *
+     * @param changed called after an action, e.g. publishes the menu again
+     */
+    public synchronized List<MenuEntry> menu(Runnable changed) {
+        List<MenuEntry> result = new ArrayList<>();
+        for (int i = 0; i < filters.size(); i++) {
+            for (MenuEntry entry : filters.get(i).menu(receivers.get(i))) {
+                result.add(entry.wrap(action -> b -> {
+                    synchronized (this) {
+                        try {
+                            action.accept(b);
+                        } catch (Exception e) {
+                            logger.log(Level.ERROR, e.getMessage(), e);
+                        }
+                    }
+                    changed.run();
+                }));
+            }
+        }
+        return result;
     }
 
     public List<MidiFilter> getFilters() {
