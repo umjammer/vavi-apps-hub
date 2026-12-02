@@ -5,7 +5,7 @@
 
   <groupId>vavi</groupId>
   <artifactId>vavi-apps-hub</artifactId>
-  <version>0.0.10</version>
+  <version>0.0.11</version>
 
   <properties>
     <javapackager.name>Hub</javapackager.name>
@@ -228,19 +228,8 @@
     <dependency>
       <groupId>com.github.umjammer</groupId> <!-- vavi / com.github.umjammer -->
       <artifactId>vavi-awt-joystick</artifactId>
-      <version>0.0.15</version>
-<exclusions>
-  <exclusion>
-    <groupId>com.github.umjammer</groupId>
-    <artifactId>hid4java</artifactId>
-  </exclusion>
-</exclusions>
+      <version>0.0.16</version>
     </dependency>
-<dependency>
-  <groupId>com.github.umjammer</groupId> <!-- org.hid4java / com.github.umjammer -->
-  <artifactId>hid4java</artifactId>
-  <version>0.14.14v</version>
-</dependency>
 
     <dependency>
       <groupId>com.google.code.gson</groupId>

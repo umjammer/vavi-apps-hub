@@ -1,3 +1,4 @@
 vavi.apps.hub.plugin.Tray
 vavi.apps.hub.plugin.Gamepad
 vavi.apps.hub.plugin.MiniKeyboard
+vavi.apps.hub.plugin.FootSwitch
