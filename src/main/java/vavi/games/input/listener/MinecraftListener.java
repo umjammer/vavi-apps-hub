@@ -17,6 +17,9 @@ import java.lang.System.Logger.Level;
 import java.util.NoSuchElementException;
 import java.util.Properties;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import net.java.games.input.Event;
@@ -74,41 +77,73 @@ public class MinecraftListener extends GamepadAdapter {
         }
     }
 
-    private static final java.util.concurrent.ExecutorService boundsExecutor = Executors.newSingleThreadExecutor(r -> {
+    /** updates {@link #bounds}, single thread because {@link AppInfo#bounds()} reuses its result object */
+    private static final ScheduledExecutorService boundsExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "MinecraftBounds");
         t.setDaemon(true);
         return t;
     });
 
-    private long prevForBounds;
+    /**
+     * the interval in milliseconds to poll the minecraft window bounds while minecraft is frontmost,
+     * the window moving, resizing is not notified as an app change event.
+     */
+    private static final long boundsInterval = Long.getLong("vavi.games.input.listener.minecraft.boundsInterval", 1000);
+
+    /** the minecraft app info, for polling the window bounds */
+    private volatile AppInfo appInfo;
+
+    /** the polling task of the window bounds, accessed only in synchronized methods */
+    private ScheduledFuture<?> boundsTask;
 
     @Override
     public boolean match(AppInfo a) {
         try {
             if (a.pid() == getPidByMainClassName(mcLaunchers)) {
-                if (System.currentTimeMillis() - prevForBounds > 20 * 1000) {
-                    prevForBounds = System.currentTimeMillis();
-                    boundsExecutor.submit(() -> {
-                        Rectangle b = a.bounds();
-                        if (b != null) {
-                            Rectangle r = bounds.get();
-                            if (r == null) {
-                                bounds.set(b);
-                            } else {
-                                r.setBounds(b);
-                            }
-//logger.log(Level.TRACE, "minecraft window found: " + r);
-//                        } else {
-//logger.log(Level.TRACE, "no minecraft window found.");
-                        }
-                    });
-                }
+                appInfo = a;
+                boundsExecutor.execute(this::updateBounds);
                 return true;
             }
         } catch (NoSuchElementException e) {
 //logger.log(Level.ERROR, e.getMessage(), e);
         }
         return false;
+    }
+
+    /** gets the current minecraft window bounds, runs on {@link #boundsExecutor} */
+    private void updateBounds() {
+        try {
+            AppInfo a = appInfo;
+            if (a == null) {
+                return;
+            }
+            Rectangle b = a.bounds();
+            if (b != null && b.width > 0 && b.height > 0) {
+                Rectangle nb = new Rectangle(b); // AppInfo#bounds() returns a reused object
+                Rectangle ob = bounds.getAndSet(nb);
+                if (!nb.equals(ob)) {
+logger.log(Level.DEBUG, "minecraft window bounds: " + nb);
+                }
+            }
+        } catch (Throwable t) {
+            // don't let the exception kill the scheduled polling
+logger.log(Level.DEBUG, t.getMessage(), t);
+        }
+    }
+
+    /** starts polling the window bounds */
+    private synchronized void startBoundsPolling() {
+        if (boundsTask == null || boundsTask.isDone()) {
+            boundsTask = boundsExecutor.scheduleWithFixedDelay(this::updateBounds, 0, boundsInterval, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /** stops polling the window bounds */
+    private synchronized void stopBoundsPolling() {
+        if (boundsTask != null) {
+            boundsTask.cancel(false);
+            boundsTask = null;
+        }
     }
 
     // ----
@@ -204,11 +239,13 @@ public class MinecraftListener extends GamepadAdapter {
 
     @Override
     public void active() {
+        startBoundsPolling();
         context.fireEventHappened(new GenericEvent(this, "gamepad.listener.changed", bundleId));
     }
 
     @Override
     public void deactive() {
+        stopBoundsPolling();
         // TODO redundant
         context.fireEventHappened(new GenericEvent(this, "gamepad.listener.changed", (Object) null));
     }
