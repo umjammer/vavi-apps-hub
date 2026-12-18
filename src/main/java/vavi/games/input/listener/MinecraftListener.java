@@ -190,19 +190,19 @@ logger.log(Level.DEBUG, t.getMessage(), t);
         point.y = Math.max(y + m, Math.min(point.y, y + height - 1 - m));
     }
 
-    class RobotKey extends Key {
+    class RobotKey extends HeldKey {
         RobotKey(int code) {
             super(code, robot::keyPress, robot::keyRelease);
         }
     }
 
-    class RobotKey2 extends Key {
+    class RobotKey2 extends HeldKey {
         RobotKey2(int code) {
             super(code, robot::keyPressRaw, robot::keyReleaseRaw);
         }
     }
 
-    class RobotMouseKey extends Key {
+    class RobotMouseKey extends HeldKey {
         RobotMouseKey(int code) {
             super(code, robot::mousePress, robot::mouseRelease);
         }
@@ -344,6 +344,7 @@ logger.log(Level.TRACE, "↑");
             }
             case 2 -> {
                 if (System.currentTimeMillis() - prev > intervalWheel) {
+                    touch();
                     robot.mouseWheel(-1);
 logger.log(Level.TRACE, "→ ... mouse wheel +");
                     prev = System.currentTimeMillis();
@@ -355,6 +356,7 @@ logger.log(Level.TRACE, "↓");
             }
             case 6 -> {
                 if (System.currentTimeMillis() - prev > intervalWheel) {
+                    touch();
                     robot.mouseWheel(+1);
 logger.log(Level.TRACE, "← ... mouse wheel +");
                     prev = System.currentTimeMillis();

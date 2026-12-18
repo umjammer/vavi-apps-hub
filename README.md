@@ -121,6 +121,8 @@ Hub.app
 #### gamepad binder
 
 * let Minecraft or MuseScore3 most front
+* sleep mode: pressing a button or moving a stick wakes the hub up, keys held by the gamepad are released when the hub sleeps
+* usb devices are scanned every 5 sec by `-Dvavi.games.input.hid4java.scanInterval=5000` (ms), so a reconnection takes up to 5 sec to be noticed
 
 ## References
 

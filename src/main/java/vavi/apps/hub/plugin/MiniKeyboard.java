@@ -18,13 +18,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
-import net.java.games.input.ControllerEnvironment;
 import net.java.games.input.ControllerEvent;
 import net.java.games.input.ControllerListener;
 import net.java.games.input.InputEvent;
 import net.java.games.input.InputEventListener;
 import net.java.games.input.usb.HidController;
-import net.java.games.input.usb.HidControllerEnvironment;
 import net.java.games.input.usb.HidInputEvent;
 import vavi.apps.hub.Context;
 import vavi.apps.hub.Plugin;
@@ -105,8 +103,7 @@ public class MiniKeyboard implements Plugin {
             inputEventListener = new MiniKeyboardInputEventListener(this::miniKeyBoardPressed);
             context.addObserver(this::onContextEvent);
 
-            String name = "vavi.games.input.hid4java";
-            HidControllerEnvironment environment = (HidControllerEnvironment) ControllerEnvironment.getEnvironmentByName(name);
+            HidEnvironment environment = HidEnvironment.getInstance();
 
             environment.addControllerListener(new ControllerListener() {
                 @Override

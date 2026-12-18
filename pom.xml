@@ -85,6 +85,7 @@
                     <vmArg>-Dapple.laf.useScreenMenuBar=true</vmArg>
                     <vmArg>-Djava.util.logging.config.file=./logging.properties</vmArg>
                     <vmArg>-Dvavi.games.input.hid4java.usages=0x01:0x05,0x01:0x06</vmArg>
+                    <vmArg>-Dvavi.games.input.hid4java.scanInterval=5000</vmArg>
                   </vmArgs>
 
                   <macConfig>
