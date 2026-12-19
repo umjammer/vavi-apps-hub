@@ -26,12 +26,10 @@ import javax.sound.midi.MidiUnavailableException;
 import javax.sound.midi.Sequencer;
 import javax.sound.midi.Synthesizer;
 
-import net.java.games.input.ControllerEnvironment;
 import net.java.games.input.ControllerEvent;
 import net.java.games.input.ControllerListener;
 import net.java.games.input.InputEvent;
 import net.java.games.input.usb.HidController;
-import net.java.games.input.usb.HidControllerEnvironment;
 import net.java.games.input.usb.HidInputEvent;
 import vavi.apps.hub.Context;
 import vavi.apps.hub.MenuEntry;
@@ -148,8 +146,7 @@ public class FootSwitch implements Plugin {
             publishMenu();
             Runtime.getRuntime().addShutdownHook(new Thread(this::closeMidi));
 
-            String name = "vavi.games.input.hid4java";
-            HidControllerEnvironment environment = (HidControllerEnvironment) ControllerEnvironment.getEnvironmentByName(name);
+            HidEnvironment environment = HidEnvironment.getInstance();
 
             environment.addControllerListener(new ControllerListener() {
                 @Override

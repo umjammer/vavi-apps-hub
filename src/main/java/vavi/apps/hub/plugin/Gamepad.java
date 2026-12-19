@@ -11,15 +11,14 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.util.NoSuchElementException;
 
-import net.java.games.input.ControllerEnvironment;
 import net.java.games.input.ControllerEvent;
 import net.java.games.input.ControllerListener;
 import net.java.games.input.usb.HidController;
-import net.java.games.input.usb.HidControllerEnvironment;
 import vavi.apps.hub.Context;
 import vavi.apps.hub.MenuEntry;
 import vavi.apps.hub.Plugin;
 import vavi.games.input.listener.GamepadInputEventListener;
+import vavi.games.input.listener.HeldKey;
 import vavi.util.event.GenericEvent;
 import vavi.util.properties.annotation.Property;
 import vavi.util.properties.annotation.PropsEntity;
@@ -56,7 +55,9 @@ public class Gamepad implements Plugin {
     private HidController controller;
     private GamepadInputEventListener inputEventListener;
     private boolean controllerOpened = false;
-    private String currentAppBundleId = null;
+    private volatile String currentAppBundleId = null;
+    /** the target app was changed, keys pressed for the previous one must be released */
+    private volatile boolean appChanged;
     /** the bundle id shown in the menu, null when the controller is disconnected or no target app */
     private volatile String shownBundleId = null;
 
@@ -76,8 +77,7 @@ public class Gamepad implements Plugin {
             context.addObserver(this::onContextEvent);
             publishMenu();
 
-            String name = "vavi.games.input.hid4java";
-            HidControllerEnvironment environment = (HidControllerEnvironment) ControllerEnvironment.getEnvironmentByName(name);
+            HidEnvironment environment = HidEnvironment.getInstance();
 
             environment.addControllerListener(new ControllerListener() {
                 @Override
@@ -87,6 +87,7 @@ public class Gamepad implements Plugin {
                             logger.log(Level.INFO, "the controller %s:%s is disconnected".formatted(vendorId, productId));
                             controller = null;
                             controllerOpened = false;
+                            HeldKey.releaseAll(); // no more reports
                             context.fireEventHappened(new GenericEvent(this, "gamepad.listener.changed", (Object) null));
                         }
                     }
@@ -123,17 +124,17 @@ logger.log(Level.ERROR, e.getMessage(), e);
         this.controller = c;
         if (c != null && !controllerOpened) {
             c.addInputEventListener(event -> {
-                if (context != null && context.isSleeping()) {
+                // the listener gets no releases in these states. done here (the pad always sends reports),
+                // not on events, because a report being processed might press keys again after that
+                if (context.isSleeping() || currentAppBundleId == null || appChanged) {
+                    appChanged = false;
+                    HeldKey.releaseAll();
+                }
+                if (context.isSleeping()) {
                     net.java.games.input.Event ev = new net.java.games.input.Event();
                     while (event.getNextEvent(ev)) {
-                        float v = ev.getValue();
-                        String name = ev.getComponent().getName();
-                        if (name.startsWith("Button") && v != 0) {
-                            logger.log(Level.INFO, "Button pressed: waking up Hub");
-                            context.touch();
-                            break;
-                        } else if (("X".equals(name) || "Y".equals(name) || "Z".equals(name) || "RZ".equals(name)) && Math.abs(v - 128) > 40) {
-                            logger.log(Level.INFO, "Stick moved: waking up Hub");
+                        if (isOperated(ev.getComponent().getName(), ev.getValue())) {
+                            logger.log(Level.INFO, "Gamepad operated: waking up Hub");
                             context.touch();
                             break;
                         }
@@ -152,16 +153,29 @@ logger.log(Level.ERROR, e.getMessage(), e);
         }
     }
 
+    /**
+     * whether the component is operated by a user
+     *
+     * @param name the component name, e.g. "ButtonUsageId(1)", "X(48)"
+     */
+    static boolean isOperated(String name, float value) {
+        return switch (name) {
+            case "X(48)", "Y(49)", "Z(50)", "RZ(53)" -> Math.abs(value - 128) > 40; // sticks
+            default -> name.startsWith("Button") && value != 0;
+        };
+    }
+
     private void onGamepadListenerEvent(GenericEvent event) {
         if (event.getName().equals("gamepad.listener.changed")) {
             String bundleId = (String) event.getArguments()[0];
             currentAppBundleId = bundleId;
+            appChanged = true;
             if (bundleId != null) {
                 logger.log(Level.INFO, "Target app activated: " + bundleId);
                 context.touch();
             } else {
+                // don't sleep here, other plugins may be in use. the inactivity timeout does
                 logger.log(Level.INFO, "Target app deactivated");
-                context.sleep();
             }
             context.fireEventHappened(event);
         }

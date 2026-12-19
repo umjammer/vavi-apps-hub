@@ -121,6 +121,8 @@ Hub.app
 #### gamepad binder
 
 * let Minecraft or MuseScore3 most front
+* sleep mode: pressing a button or moving a stick wakes the hub up, keys held by the gamepad are released when the hub sleeps
+* usb devices are scanned every 5 sec by `-Dvavi.games.input.hid4java.scanInterval=5000` (ms), so a reconnection takes up to 5 sec to be noticed
 
 ## References
 
@@ -143,12 +145,15 @@ Hub.app
 
  * ~~hub for notification center over inet~~
  * ~~hub for remote mouse input~~ -> this websocket server (done)
-   * touchpad (wip)
+   * ~~touchpad (wip)~~
+   * native like `vavi-sound-padiolin`
  * ~~apple remote event?~~ -> this rest server (done)
  * ~~coexistence websocket and jersey on jetty~~ see [Main.java](src/main/java/vavi/apps/hub/Main.java)
  * gamepad configuration, dsl?, json?
  * ~~gamepad reconnection~~
  * ~~sleep mode~~
+ * foot switch
+   * auto bow-polyphony "double/hold" ... "footswitch.doubleStop.polyphony" works?
 
 ---
 
