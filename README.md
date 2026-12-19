@@ -145,12 +145,15 @@ Hub.app
 
  * ~~hub for notification center over inet~~
  * ~~hub for remote mouse input~~ -> this websocket server (done)
-   * touchpad (wip)
+   * ~~touchpad (wip)~~
+   * native like `vavi-sound-padiolin`
  * ~~apple remote event?~~ -> this rest server (done)
  * ~~coexistence websocket and jersey on jetty~~ see [Main.java](src/main/java/vavi/apps/hub/Main.java)
  * gamepad configuration, dsl?, json?
  * ~~gamepad reconnection~~
  * ~~sleep mode~~
+ * foot switch
+   * auto bow-polyphony "double/hold" ... "footswitch.doubleStop.polyphony" works?
 
 ---
 
