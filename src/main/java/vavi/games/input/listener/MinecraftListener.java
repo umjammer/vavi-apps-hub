@@ -6,10 +6,6 @@
 
 package vavi.games.input.listener;
 
-import java.awt.DisplayMode;
-import java.awt.GraphicsEnvironment;
-import java.awt.MouseInfo;
-import java.awt.Point;
 import java.awt.Rectangle;
 import java.io.IOException;
 import java.lang.System.Logger;
@@ -121,6 +117,7 @@ public class MinecraftListener extends GamepadAdapter {
             if (b != null && b.width > 0 && b.height > 0) {
                 Rectangle nb = new Rectangle(b); // AppInfo#bounds() returns a reused object
                 Rectangle ob = bounds.getAndSet(nb);
+                mouse.setWindow(nb);
                 if (!nb.equals(ob)) {
 logger.log(Level.DEBUG, "minecraft window bounds: " + nb);
                 }
@@ -150,45 +147,20 @@ logger.log(Level.DEBUG, t.getMessage(), t);
 
     private final RococaRobot robot = new RococaRobot();
 
+    private final GameMouse mouse = new GameMouse(robot);
+
     private long prev = System.currentTimeMillis();
 
-    private final DisplayMode dm = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDisplayMode();
-    private static final float deadZone = 6;
     private static final float threshold = 30;
     private static final int intervalWheel = 6;
-    private static final float d = 1600;
 
-    private Point point;
+    private final GameMouse.StickAxis stickX = new GameMouse.StickAxis();
+    private final GameMouse.StickAxis stickY = new GameMouse.StickAxis();
+
+    /** mouse deltas of the current report */
     private int dx, dy;
 
-    private boolean moved;
-
     private final AtomicReference<Rectangle> bounds = new AtomicReference<>();
-
-    /**
-     * the cursor moved by the gamepad is kept this pixels inside of edges,
-     * not to fire screen edge/corner features (e.g. hot corners) when the window is full screen.
-     */
-    private static final int edgeMargin = Integer.getInteger("vavi.games.input.listener.minecraft.edgeMargin", 8);
-
-    /**
-     * @after {@link #point}
-     */
-    private void normalizePoint() {
-        Rectangle b = bounds.get();
-        if (b != null) {
-            clampPoint(b.x, b.y, b.width, b.height);
-        } else {
-            clampPoint(0, 0, dm.getWidth(), dm.getHeight());
-        }
-    }
-
-    /** clamps {@link #point} into the area shrunk by {@link #edgeMargin} */
-    private void clampPoint(int x, int y, int width, int height) {
-        int m = Math.max(0, Math.min(edgeMargin, Math.min(width, height) / 2 - 1));
-        point.x = Math.max(x + m, Math.min(point.x, x + width - 1 - m));
-        point.y = Math.max(y + m, Math.min(point.y, y + height - 1 - m));
-    }
 
     class RobotKey extends HeldKey {
         RobotKey(int code) {
@@ -204,7 +176,7 @@ logger.log(Level.DEBUG, t.getMessage(), t);
 
     class RobotMouseKey extends HeldKey {
         RobotMouseKey(int code) {
-            super(code, robot::mousePress, robot::mouseRelease);
+            super(code, mouse::press, mouse::release);
         }
     }
 
@@ -252,8 +224,9 @@ logger.log(Level.DEBUG, t.getMessage(), t);
 
     @Override
     public void before() {
-        moved = false;
-        point = MouseInfo.getPointerInfo().getLocation();
+        // a report contains all axes
+        dx = 0;
+        dy = 0;
     }
 
     /** L3 X Axis ... - 'A' 0x00, + 'D' 0x02 */
@@ -299,29 +272,15 @@ logger.log(Level.TRACE, "L3 axis y+ ... W");
     /** R3 X Axis ... Mouse X Axis  */
     @Override
     public void onZ(Event e) {
-        float v = e.getValue() - 128;
-        float a = Math.abs(v);
-        if (a > deadZone) {
-            v = v * a / d;
-            dx = (int) v;
-            point.x += dx;
-            moved = true;
-logger.log(Level.TRACE, "R3 axis x ... " + (v > 0 ? "+" : "") + v + ", " + a);
-        }
+        dx = stickX.delta(e.getValue() - 128);
+if (dx != 0) logger.log(Level.TRACE, "R3 axis x ... " + dx);
     }
 
     /** R3 Y Axis ... Mouse Y Axis */
     @Override
     public void onRZ(Event e) {
-        float v = e.getValue() - 128;
-        float a = Math.abs(v);
-        if (a > deadZone) {
-            v = v * a / d;
-            dy = (int) -v;
-            point.y += dy;
-            moved = true;
-logger.log(Level.TRACE, "R3 axis y ... " + (v > 0 ? "+" : "") + v + ", " + a);
-        }
+        dy = -stickY.delta(e.getValue() - 128);
+if (dy != 0) logger.log(Level.TRACE, "R3 axis y ... " + dy);
     }
 
     /**
@@ -560,11 +519,9 @@ logger.log(Level.TRACE, "PAD: ... E");
 
     @Override
     public void after() {
-        if (moved) {
+        if (dx != 0 || dy != 0) {
             touch();
-            robot.mouseMoveOnlyAccel(dx, dy);
-            normalizePoint();
-            robot.mouseMoveOnlyLocation(point.x, point.y);
+            mouse.move(dx, dy);
         }
     }
 }
