@@ -5,7 +5,7 @@
 
   <groupId>vavi</groupId>
   <artifactId>vavi-apps-hub</artifactId>
-  <version>0.0.12</version>
+  <version>0.0.13</version>
 
   <properties>
     <javapackager.name>Hub</javapackager.name>
@@ -223,7 +223,7 @@
     <dependency>
       <groupId>com.github.umjammer</groupId>
       <artifactId>vavi-commons</artifactId>
-      <version>1.1.25</version>
+      <version>1.1.26</version>
     </dependency>
 
     <dependency>
